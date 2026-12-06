@@ -24,10 +24,10 @@ from weasyprint import HTML
 # # ======================================================
 # st.set_page_config(page_title="GIRRAJ PACKAGING", layout="wide")
 
-# SCOPES = [
-#     "https://www.googleapis.com/auth/spreadsheets",
-#     "https://www.googleapis.com/auth/drive"
-# ]
+SCOPES = [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/drive"
+]
 
 # # Paste the Web App URL from your standalone TDS Google Apps Script deployment
 # WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzLt-UvqQ6h3ObO_OkXzob92lWfZ4VnkjN5zhcbl6zxGKCgzy_8i8HI23gCGz_IXadZjA/exec"
