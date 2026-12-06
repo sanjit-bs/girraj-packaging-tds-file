@@ -28,6 +28,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive"
 ]
 
+# Paste your latest deployed Web App URL from Apps Script (Manage Deployments)
 WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx8ZFzKV4FcBeOZg3P31daQL0ct0rDVBCxkk0NWVtjjULw-kl2i6YZhJRZlnDkKzQ3KQg/exec"
 SPREADSHEET_ID = "1PCJ3BWAj6Wz1N-55XpuWltvfvYd7KD1q194D3N7MzIg"
 WORKSHEET_NAME = "Tds_file"
@@ -58,21 +59,21 @@ PAYEE_DETAILS = {
         "pan": "ALUPS2276D",
         "bank_acc": "06210110134337",
         "ifsc_branch": "UCBA0000621 & Rishra",
-        "theme_color": "#B3E5FC"
+        "theme_color": "#B3E5FC"  # Light Blue
     },
     "TOTAN SARKAR": {
         "address_header": "Totan Sarkar<br>Dharmpur, Ballavpur, Gaighata,<br>North 24 Parganas, West Bengal 743245",
         "pan": "BPPPS1234E",
         "bank_acc": "06210110199999",
         "ifsc_branch": "UCBA0000621 & Rishra",
-        "theme_color": "#C8E6C9"
+        "theme_color": "#C8E6C9"  # Light Green
     },
     "DEBABRATA BISWAS": {
         "address_header": "Debabrata Biswas<br>Girraj Packaging, Moina Godi<br>Kolkata -700125",
         "pan": "CQWPB5678F",
         "bank_acc": "06210110188888",
         "ifsc_branch": "UCBA0000621 & Rishra",
-        "theme_color": "#D6A2AD"
+        "theme_color": "#D6A2AD"  # Light Maroon
     }
 }
 
@@ -98,7 +99,7 @@ def connect_sheet():
 sheet = connect_sheet()
 
 # ======================================================
-# Helper Functions
+# Helper Functions (Formatting, Sequence & PDF Generation)
 # ======================================================
 def get_financial_year(payment_date):
     year = payment_date.year
@@ -114,6 +115,7 @@ def format_fy(fy_string):
     return f"{parts[0][-2:]}-{parts[1][-2:]}" if len(parts) == 2 else fy_string
 
 def get_next_invoice_sequence(df_existing, payee_upper):
+    """Counts existing records for this payee in the Google Sheet to determine next sequence."""
     if df_existing.empty or "Payee" not in df_existing.columns:
         return "01"
     payee_rows = df_existing[df_existing["Payee"].astype(str).str.strip().str.upper() == payee_upper]
@@ -125,6 +127,7 @@ def convert_amount_to_words(amount):
     return f"{words} Only"
 
 def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
+    """Builds the Landscape A4 split HTML invoice + cheque image and renders PDF bytes."""
     payee_upper = entry_data["payee"].strip().upper()
     initials = get_initials(payee_upper)
     fy_short = format_fy(entry_data["financial_year"])
@@ -172,41 +175,56 @@ def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
                 margin: 8mm;
             }}
             body {{ font-family: 'Georgia', serif; margin: 0; padding: 0; color: #000; }}
+            
+            /* Two Column Horizontal Layout */
             .left-column {{ width: 49%; float: left; padding-right: 1%; border-right: 1px dashed #888; box-sizing: border-box; }}
             .right-column {{ width: 49%; float: right; padding-left: 1%; box-sizing: border-box; text-align: center; }}
+            
             .header-box {{ background-color: {theme_color}; color: black; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }}
             .header-box h1 {{ font-size: 26px; font-family: 'Times New Roman', Times, serif; margin: 0; }}
             .header-box .payee-address {{ text-align: right; font-size: 14px; line-height: 1.3; font-family: Arial, sans-serif; }}
+            
             table {{ width: 100%; border-collapse: collapse; margin-bottom: 6px; font-family: Arial, sans-serif; font-size: 10px; }}
             td, th {{ border: 1px solid #000; padding: 4px 5px; }}
+            
             .info-table td {{ width: 50%; vertical-align: top; padding: 0; }}
             .inner-left {{ padding: 5px; line-height: 1.3; }}
+            
             .inner-right table {{ width: 100%; height: 100%; margin: 0; border: none; }}
             .inner-right td {{ border-top: none; border-right: none; border-left: none; padding: 4px 8px; }}
             .inner-right tr:last-child td {{ border-bottom: none; }}
+            
             .label-bold {{ font-weight: bold; width: 40%; }}
+            
             .items-table th {{ border-top: 2px solid #000; border-bottom: 2px solid #000; text-align: center; }}
             .items-table td {{ text-align: center; border-left: none; border-right: none; padding: 8px 6px; }}
             .items-table .desc-col {{ text-align: left; }}
+            
             .totals-row {{ display: flex; justify-content: flex-end; font-weight: bold; font-size: 11px; font-family: Arial, sans-serif; padding: 6px 0; border-top: 2px solid #000; margin-bottom: 2px; }}
             .pre-tds-text {{ font-family: Arial, sans-serif; font-size: 10px; font-weight: bold; line-height: 1.3; margin-bottom: 4px; }}
             .footer-text {{ font-family: Arial, sans-serif; font-size: 10px; font-weight: bold; line-height: 1.3; margin-bottom: 8px; }}
+            
             .divider {{ border-top: 1px solid #000; margin: 4px 0 5px 0; }}
+            
             .bottom-banner {{ background-color: {theme_color}; color: black; padding: 6px 10px; margin-top: 10px; position: relative; height: 30px; }}
             .sig-box {{ background-color: white; width: 200px; height: 35px; position: absolute; right: 15px; bottom: 20px; border: 1px solid #000; }}
             .sig-text {{ position: absolute; right: 10px; bottom: 2px; font-family: Arial, sans-serif; font-size: 9px; }}
             .comp-gen {{ text-align: center; font-family: Arial, sans-serif; font-size: 9px; margin-top: 8px; }}
+            
+            /* Right Column Cheque Image Styling */
             .cheque-title {{ font-family: Arial, sans-serif; font-size: 14px; font-weight: bold; margin: 10px 0 15px 0; text-decoration: underline; }}
             .cheque-img {{ max-width: 95%; max-height: 460px; border: 1px solid #333; padding: 4px; background-color: #fff; box-shadow: 2px 2px 5px rgba(0,0,0,0.2); }}
             .no-cheque-box {{ margin-top: 100px; padding: 50px; border: 2px dashed #aaa; color: #777; font-family: Arial, sans-serif; font-size: 14px; }}
         </style>
     </head>
     <body>
+        <!-- LEFT HALF: INVOICE -->
         <div class="left-column">
             <div class="header-box">
                 <h1>Invoice</h1>
                 <div class="payee-address">{details['address_header']}</div>
             </div>
+
             <table class="info-table">
                 <tr>
                     <td>
@@ -231,6 +249,8 @@ def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
                     </td>
                 </tr>
             </table>
+
+            <!-- Main Items Table -->
             <table class="items-table">
                 <tr>
                     <th style="width: 15%;">SL No.</th>
@@ -243,14 +263,20 @@ def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
                     <td style="text-align: left; padding-left: 10px;">₹ &nbsp;&nbsp; {amount_str}</td>
                 </tr>
             </table>
+
+            <!-- Invoice Amount Layout -->
             <div class="totals-row" style="border-top: none;">
                 Invoice Amount &nbsp;&nbsp;&nbsp;&nbsp; ₹ <span style="margin-left: 15px;">{amount_str}</span>
             </div>
+
+            <!-- Text close to TDS table -->
             <div class="pre-tds-text">
                 Amount In Words: {amount_words}<br>
                 <div class="divider"></div>
                 <span style="font-weight: normal;">After 1% one percent TDS deduction</span>
             </div>
+
+            <!-- TDS and Net Amount Table -->
             <table class="items-table">
                 <tr>
                     <th style="width: 25%;">Cheque No</th>
@@ -265,9 +291,12 @@ def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
                     <td>₹ {net_amount_str}</td>
                 </tr>
             </table>
+
+            <!-- Net Amount Total -->
             <div class="totals-row">
                 Amount after TDS deduction &nbsp;&nbsp;&nbsp;&nbsp; ₹ <span style="margin-left: 15px;">{net_amount_str}</span>
             </div>
+
             <div class="footer-text">
                 Amount In Words: {net_amount_words}<br>
                 <div class="divider"></div>
@@ -276,12 +305,15 @@ def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
                 Account No. {details['bank_acc']}<br>
                 IFSC Code & Branch: {details['ifsc_branch']}
             </div>
+
             <div class="bottom-banner">
                 <div class="sig-box"></div>
                 <div class="sig-text">Authorised Signatory</div>
             </div>
             <div class="comp-gen">This is a Computer Generated Invoice</div>
         </div>
+
+        <!-- RIGHT HALF: CHEQUE IMAGE -->
         <div class="right-column">
             <div class="cheque-title">Attached Cheque Copy</div>
             {cheque_html}
@@ -295,7 +327,11 @@ def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
     return inv_number, pdf_filename, pdf_bytes
 
 
+# ======================================================
+# Google Apps Script Upload Handlers (Safe JSON Parsing)
+# ======================================================
 def upload_tds_files_to_drive(cheque_bytes, cheque_filename, cheque_mime, pdf_bytes, pdf_filename, payee_name):
+    """Uploads Cheque Image and Generated Invoice PDF to Google Drive via Apps Script."""
     payload = {
         "action": "upload_tds_cheque_and_invoice",
         "payee": payee_name.strip(),
@@ -306,20 +342,24 @@ def upload_tds_files_to_drive(cheque_bytes, cheque_filename, cheque_mime, pdf_by
         "pdfFileData": base64.b64encode(pdf_bytes).decode("utf-8")
     }
     try:
-        response = requests.post(WEB_APP_URL, json=payload, timeout=45)
-        if response.status_code == 200:
+        response = requests.post(WEB_APP_URL, json=payload, timeout=60, allow_redirects=True)
+        try:
             res_json = response.json()
-            if res_json.get("status") == "success":
-                return res_json.get("chequeLink", ""), res_json.get("pdfLink", "")
-            st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
-        else:
-            st.error(f"HTTP Error {response.status_code}: Could not reach Apps Script.")
+        except ValueError:
+            raw_preview = response.text[:300].strip() if response.text else "EMPTY RESPONSE (Verify New Version Deployment & Folder ID in Code.gs)"
+            st.error(f"Non-JSON response from Apps Script (HTTP {response.status_code}): {raw_preview}")
+            return None, None
+
+        if response.status_code == 200 and res_json.get("status") == "success":
+            return res_json.get("chequeLink", ""), res_json.get("pdfLink", "")
+        st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
     except Exception as e:
         st.error(f"Upload failed: {e}")
     return None, None
 
 
 def upload_signed_invoice_to_drive(file_bytes, file_name, mime_type, payee_name):
+    """Uploads Signed / Paid Invoice Scan Copy to Google Drive via Apps Script."""
     payload = {
         "action": "upload_signed_tds_invoice",
         "payee": payee_name.strip(),
@@ -328,19 +368,25 @@ def upload_signed_invoice_to_drive(file_bytes, file_name, mime_type, payee_name)
         "fileData": base64.b64encode(file_bytes).decode("utf-8")
     }
     try:
-        response = requests.post(WEB_APP_URL, json=payload, timeout=45)
-        if response.status_code == 200:
+        response = requests.post(WEB_APP_URL, json=payload, timeout=60, allow_redirects=True)
+        try:
             res_json = response.json()
-            if res_json.get("status") == "success":
-                return res_json.get("signedLink", "")
-            st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
-        else:
-            st.error(f"HTTP Error {response.status_code}: Could not reach Apps Script.")
+        except ValueError:
+            raw_preview = response.text[:300].strip() if response.text else "EMPTY RESPONSE (Verify New Version Deployment & Folder ID in Code.gs)"
+            st.error(f"Non-JSON response from Apps Script (HTTP {response.status_code}): {raw_preview}")
+            return None
+
+        if response.status_code == 200 and res_json.get("status") == "success":
+            return res_json.get("signedLink", "")
+        st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
     except Exception as e:
         st.error(f"Upload failed: {e}")
     return None
 
 
+# ======================================================
+# Load Data from Google Sheet
+# ======================================================
 def load_data():
     records = sheet.get_all_records()
 
@@ -394,8 +440,11 @@ if "pending_tds_entry" not in st.session_state:
     st.session_state.pending_tds_entry = None
 
 
+# ======================================================
+# Main UI Header & Notifications
+# ======================================================
 st.title("GIRRAJ PACKAGING")
-st.subheader("Database and Dashboard")
+st.subheader("TDS Payment, Invoice Generator & Database")
 
 if st.session_state.submit_success:
     st.success("✅ Record, Cheque Image & Landscape Invoice PDF generated and saved successfully!")
@@ -513,7 +562,9 @@ if st.button("Submit Payment", type="primary"):
         st.rerun()
 
 
-# Modal Dialog for Cheque Upload & Auto PDF Generation
+# ======================================================
+# MODAL DIALOG: CHEQUE UPLOAD & AUTO PDF GENERATION
+# ======================================================
 if st.session_state.pending_tds_entry is not None:
     entry = st.session_state.pending_tds_entry
 
@@ -556,8 +607,10 @@ if st.session_state.pending_tds_entry is not None:
                         cheque_filename = f"Cheque_{clean_chq}_{entry['payee'].replace(' ', '_')}.{ext}"
                         cheque_mime = getattr(cheque_file, "type", "image/png") or "image/png"
 
+                        # 1. Calculate next invoice sequence number for this payee
                         seq_num = get_next_invoice_sequence(df, entry["payee"].strip().upper())
 
+                        # 2. Generate Landscape A4 Invoice PDF
                         inv_number, pdf_filename, pdf_bytes = generate_tds_invoice_pdf(
                             entry,
                             cheque_bytes,
@@ -565,6 +618,7 @@ if st.session_state.pending_tds_entry is not None:
                             seq_num
                         )
 
+                        # 3. Upload both Cheque Image and Invoice PDF to Drive
                         cheque_link, pdf_link = upload_tds_files_to_drive(
                             cheque_bytes,
                             cheque_filename,
@@ -708,7 +762,7 @@ st.divider()
 # ======================================================
 # SECTION 3: FILTER & SUMMARY DASHBOARD
 # ======================================================
-st.subheader("Filter Payments")
+st.subheader("3️⃣ Filter Payments")
 
 available_years = ["All"] + sorted(
     df["Financial Year"].dropna().astype(str).str.strip().unique().tolist()
@@ -856,7 +910,6 @@ st.download_button(
     file_name="Payment_Report.xlsx",
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
-
 
 ####################################################################_____________________________#########################################
 
