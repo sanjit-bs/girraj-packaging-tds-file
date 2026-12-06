@@ -29,7 +29,7 @@ SCOPES = [
 ]
 
 # Paste your latest deployed Web App URL from Apps Script (Manage Deployments)
-WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx8ZFzKV4FcBeOZg3P31daQL0ct0rDVBCxkk0NWVtjjULw-kl2i6YZhJRZlnDkKzQ3KQg/exec"
+WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzLt-UvqQ6h3ObO_OkXzob92lWfZ4VnkjN5zhcbl6zxGKCgzy_8i8HI23gCGz_IXadZjA/exec"
 SPREADSHEET_ID = "1PCJ3BWAj6Wz1N-55XpuWltvfvYd7KD1q194D3N7MzIg"
 WORKSHEET_NAME = "Tds_file"
 
