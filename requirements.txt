@@ -5,3 +5,6 @@ google-auth
 openpyxl
 numpy
 google-api-python-client
+requests
+num2words
+weasyprint
