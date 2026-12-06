@@ -28,6 +28,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive"
 ]
 
+# Paste the Web App URL from your standalone TDS Google Apps Script deployment
 WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzLt-UvqQ6h3ObO_OkXzob92lWfZ4VnkjN5zhcbl6zxGKCgzy_8i8HI23gCGz_IXadZjA/exec"
 SPREADSHEET_ID = "1PCJ3BWAj6Wz1N-55XpuWltvfvYd7KD1q194D3N7MzIg"
 WORKSHEET_NAME = "Tds_file"
@@ -98,7 +99,7 @@ def connect_sheet():
 sheet = connect_sheet()
 
 # ======================================================
-# Helper Functions (Formatting, Sequence & PDF Generation)
+# Helper Functions (Compression, Sequence & PDF Generation)
 # ======================================================
 def get_financial_year(payment_date):
     year = payment_date.year
@@ -123,6 +124,21 @@ def get_next_invoice_sequence(df_existing, payee_upper):
 def convert_amount_to_words(amount):
     words = num2words(int(round(amount)), lang='en_IN').title().replace(',', '')
     return f"{words} Only"
+
+def compress_image_for_upload(file_bytes, mime_type, max_dim=1400, quality=80):
+    """Compresses large camera/PNG photos into lightweight JPEG so Apps Script never hits payload limits."""
+    if "pdf" in mime_type.lower():
+        return file_bytes, mime_type, ".pdf"
+    try:
+        img = Image.open(BytesIO(file_bytes))
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+        img.thumbnail((max_dim, max_dim))
+        out = BytesIO()
+        img.save(out, format="JPEG", quality=quality, optimize=True)
+        return out.getvalue(), "image/jpeg", ".jpg"
+    except Exception:
+        return file_bytes, mime_type, ".png"
 
 def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
     payee_upper = entry_data["payee"].strip().upper()
@@ -293,49 +309,70 @@ def generate_tds_invoice_pdf(entry_data, cheque_bytes, cheque_mime, seq_num):
     return inv_number, pdf_filename, pdf_bytes
 
 
-def upload_tds_files_to_drive(cheque_bytes, cheque_filename, cheque_mime, pdf_bytes, pdf_filename, payee_name):
+def upload_tds_files_to_drive(comp_cheque_bytes, cheque_filename, comp_cheque_mime, pdf_bytes, pdf_filename, payee_name):
     payload = {
         "action": "upload_tds_cheque_and_invoice",
         "payee": payee_name.strip(),
         "chequeFileName": cheque_filename,
-        "chequeMimeType": cheque_mime,
-        "chequeFileData": base64.b64encode(cheque_bytes).decode("utf-8"),
+        "chequeMimeType": comp_cheque_mime,
+        "chequeFileData": base64.b64encode(comp_cheque_bytes).decode("utf-8"),
         "pdfFileName": pdf_filename,
         "pdfFileData": base64.b64encode(pdf_bytes).decode("utf-8")
     }
     try:
-        response = requests.post(WEB_APP_URL, json=payload, timeout=45)
-        if response.status_code == 200:
+        response = requests.post(WEB_APP_URL, json=payload, timeout=60)
+        if response.status_code != 200:
+            st.error(f"HTTP Error {response.status_code}: {response.text[:300]}")
+            return None, None
+        try:
             res_json = response.json()
-            if res_json.get("status") == "success":
-                return res_json.get("chequeLink", ""), res_json.get("pdfLink", "")
-            st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
-        else:
-            st.error(f"HTTP Error {response.status_code}: Could not reach Apps Script.")
+        except Exception:
+            st.error(
+                "Apps Script returned HTML instead of JSON. Ensure 'Who has access' is set to 'Anyone' "
+                "and WEB_APP_URL matches your latest deployment.\n\n"
+                f"Response preview: {response.text[:250]}"
+            )
+            return None, None
+
+        if res_json.get("status") == "success":
+            return res_json.get("chequeLink", ""), res_json.get("pdfLink", "")
+        st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
     except Exception as e:
         st.error(f"Upload failed: {e}")
     return None, None
 
 
 def upload_signed_invoice_to_drive(file_bytes, file_name, mime_type, payee_name, invoice_no):
-    """Uploads Signed Paid Invoice scan copy to Signed_Paid_Invoices/<Payee> and updates Sheet."""
+    comp_bytes, comp_mime, new_ext = compress_image_for_upload(file_bytes, mime_type)
+    clean_base = file_name.rsplit(".", 1)[0]
+    final_name = f"{clean_base}{new_ext}"
+
     payload = {
         "action": "upload_tds_signed_invoice",
         "payee": payee_name.strip(),
         "invoiceNo": invoice_no.strip(),
-        "fileName": file_name,
-        "mimeType": mime_type,
-        "fileData": base64.b64encode(file_bytes).decode("utf-8")
+        "fileName": final_name,
+        "mimeType": comp_mime,
+        "fileData": base64.b64encode(comp_bytes).decode("utf-8")
     }
     try:
-        response = requests.post(WEB_APP_URL, json=payload, timeout=45)
-        if response.status_code == 200:
+        response = requests.post(WEB_APP_URL, json=payload, timeout=60)
+        if response.status_code != 200:
+            st.error(f"HTTP Error {response.status_code}: {response.text[:300]}")
+            return None
+        try:
             res_json = response.json()
-            if res_json.get("status") == "success":
-                return res_json.get("signedLink", "")
-            st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
-        else:
-            st.error(f"HTTP Error {response.status_code}: Could not reach Apps Script.")
+        except Exception:
+            st.error(
+                "Apps Script returned HTML instead of JSON. Ensure 'Who has access' is set to 'Anyone' "
+                "and WEB_APP_URL matches your latest deployment.\n\n"
+                f"Response preview: {response.text[:250]}"
+            )
+            return None
+
+        if res_json.get("status") == "success":
+            return res_json.get("signedLink", "")
+        st.error(f"Apps Script Error: {res_json.get('message', 'Unknown error')}")
     except Exception as e:
         st.error(f"Upload failed: {e}")
     return None
@@ -547,30 +584,30 @@ if st.session_state.pending_tds_entry is not None:
                 if cheque_file is None:
                     st.warning("Please upload or capture the cheque image first.")
                 else:
-                    with st.spinner("Generating Landscape Invoice PDF & Uploading to Google Drive..."):
-                        cheque_bytes = cheque_file.getvalue()
-                        clean_chq = entry["cheque_no"].replace("/", "_")
-                        ext = (
-                            cheque_file.name.split(".")[-1]
-                            if hasattr(cheque_file, "name") and "." in cheque_file.name
-                            else "png"
+                    with st.spinner("Compressing Cheque, Generating PDF & Uploading to Google Drive..."):
+                        raw_cheque_bytes = cheque_file.getvalue()
+                        raw_cheque_mime = getattr(cheque_file, "type", "image/png") or "image/png"
+                        
+                        # Compress image so both PDF generation and Apps Script upload are fast and lightweight
+                        comp_cheque_bytes, comp_cheque_mime, chq_ext = compress_image_for_upload(
+                            raw_cheque_bytes, raw_cheque_mime
                         )
-                        cheque_filename = f"Cheque_{clean_chq}_{entry['payee'].replace(' ', '_')}.{ext}"
-                        cheque_mime = getattr(cheque_file, "type", "image/png") or "image/png"
+                        clean_chq = entry["cheque_no"].replace("/", "_")
+                        cheque_filename = f"Cheque_{clean_chq}_{entry['payee'].replace(' ', '_')}{chq_ext}"
 
                         seq_num = get_next_invoice_sequence(df, entry["payee"].strip().upper())
 
                         inv_number, pdf_filename, pdf_bytes = generate_tds_invoice_pdf(
                             entry,
-                            cheque_bytes,
-                            cheque_mime,
+                            comp_cheque_bytes,
+                            comp_cheque_mime,
                             seq_num
                         )
 
                         cheque_link, pdf_link = upload_tds_files_to_drive(
-                            cheque_bytes,
+                            comp_cheque_bytes,
                             cheque_filename,
-                            cheque_mime,
+                            comp_cheque_mime,
                             pdf_bytes,
                             pdf_filename,
                             entry["payee"]
@@ -852,7 +889,6 @@ st.download_button(
     file_name="Payment_Report.xlsx",
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
-
 ####################################################################_____________________________#########################################
 
 ####################################################################_____________________________#########################################
