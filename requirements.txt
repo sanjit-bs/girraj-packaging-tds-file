@@ -1,10 +1,10 @@
 streamlit
 pandas
-requests
+numpy
 gspread
 google-auth
-openpyxl
+google-api-python-client
+requests
+urllib3
 num2words
 weasyprint
-Pillow
-PyMuPDF
